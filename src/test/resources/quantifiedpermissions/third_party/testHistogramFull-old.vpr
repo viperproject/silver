@@ -93,7 +93,6 @@ method Ref__loop_main_113(diz: Ref, N: Int, M: Int, step: Int, hist: Seq[Ref], m
   requires forall k: Int, j: Int :: k >= 0 && k < |matrix| && j >= 0 && j < |matrix| && k != j ==> matrix[k] != matrix[j]
   requires (forall j: Int :: (j in [0..M * step)) && (j % step < N) ==> acc(matrix[j].Ref__Integer_value, 1 / 4))
   requires (N <= step) && (forall k_fresh_rw_0: Int :: (k_fresh_rw_0 in [0..M * step)) && (k_fresh_rw_0 % step < N) ==> (matrix[k_fresh_rw_0].Ref__Integer_value in [0..P)))
-  requires forall k: Int, j: Int :: k >= 0 && k < |hist| && j >= 0 && j < |hist| && k != j ==> hist[k] != hist[j]
   ensures (M > 0) && (N > 0) && (step >= N) && (P > 0)
   ensures N <= step
   ensures (forall j: Int :: (j in [0..M * step)) && (j % step < N) ==> acc(matrix[j].Ref__Integer_value, 1 / 4))
@@ -149,7 +148,6 @@ method Ref__histogram(diz: Ref, M: Int, N: Int, step: Int, matrix: Seq[Ref], P: 
     (matrix[k_fresh_rw_0].Ref__Integer_value in [0..P))
   requires P <= |hist|
   requires forall k: Int, j: Int :: k >= 0 && k < |hist| && j >= 0 && j < |hist| && k != j ==> hist[k] != hist[j]
-  requires forall k: Int, j: Int :: k >= 0 && k < |matrix| && j >= 0 && j < |matrix| && k != j ==> matrix[k] != matrix[j]
   requires (forall i1: Int :: (i1 in [0..P)) ==> acc(hist[i1].Ref__Integer_value, write))
   ensures (M > 0) && (N > 0) && (step >= N) && (P > 0)
   ensures N <= step
