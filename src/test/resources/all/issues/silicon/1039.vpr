@@ -1,0 +1,30 @@
+// Any copyright is dedicated to the Public Domain.
+// http://creativecommons.org/publicdomain/zero/1.0/
+
+field s: Set[Ref]
+
+predicate P(x: Ref) {
+  acc(x.s) && forall y: Ref :: { y in x.s } y in x.s ==> acc(P(y))
+}
+
+function b(x: Ref): Bool
+
+function h(x: Ref): Bool
+  requires acc(P(x), wildcard)
+  requires b(x) ==> acc(P(x), wildcard)
+  ensures result == (unfolding acc(P(x), wildcard) in |x.s| == 0)
+{
+  (unfolding acc(P(x), wildcard) in |x.s| == 0)
+}
+
+method m(x: Ref)
+  requires acc(x.s)
+  requires !b(x)
+{
+  x.s := Set()
+  fold P(x)
+  var r: Bool
+  r := h(x)
+  //:: ExpectedOutput(assert.failed:assertion.false)
+  assert false
+}
