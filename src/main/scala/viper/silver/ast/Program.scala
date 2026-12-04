@@ -12,6 +12,8 @@ import viper.silver.ast.MagicWandStructure.MagicWandStructure
 import viper.silver.ast.utility.Expressions.{asAccessFragment, asPureFragment}
 import viper.silver.ast.utility.rewriter.StrategyBuilder
 import viper.silver.cfg.silver.{CfgGenerator, SilverCfg}
+import viper.silver.dependencyAnalysis.OriginType.Internal
+import viper.silver.dependencyAnalysis.{DependencyType, DependencyTypeInfo, StringDependencyAnalysisSourceInfo}
 import viper.silver.verifier.ConsistencyError
 import viper.silver.utility.{CacheHelper, DependencyAware}
 
@@ -361,6 +363,9 @@ case class Field(name: String, typ: Type)(val pos: Position = NoPosition, val in
 
 /** A predicate declaration. */
 case class Predicate(name: String, formalArgs: Seq[LocalVarDecl], body: Option[Exp])(val pos: Position = NoPosition, val info: Info = NoInfo, val errT: ErrorTrafo = NoTrafos) extends Location {
+  // Cached, because the hash covers the whole body
+  override lazy val hashCode: Int = scala.runtime.ScalaRunTime._hashCode(this)
+
   override lazy val check : Seq[ConsistencyError] =
     (if (body.isDefined) Consistency.checkNonPostContract(body.get) ++ Consistency.checkWildcardUsage(body.get, false) else Seq()) ++
     (if (body.isDefined && !Consistency.noOld(body.get))
@@ -400,6 +405,9 @@ case class Method(name: String, formalArgs: Seq[LocalVarDecl], formalReturns: Se
                  (val pos: Position = NoPosition, val info: Info = NoInfo, val errT: ErrorTrafo = NoTrafos)
     extends Member with Callable with Contracted {
 
+  // Cached, because the hash covers the whole body
+  override lazy val hashCode: Int = scala.runtime.ScalaRunTime._hashCode(this)
+
   /* TODO: Should not have to be a lazy val, see also the comment for method
    *       translateMemberSignature in file parser/Translator.scala
    */
@@ -407,8 +415,9 @@ case class Method(name: String, formalArgs: Seq[LocalVarDecl], formalReturns: Se
     case Some(actualBody) =>
       actualBody
     case None =>
+      val analysisInfo = MakeInfoPair(StringDependencyAnalysisSourceInfo("assume false", NoPosition), DependencyTypeInfo(DependencyType(Internal)))
       Seqn(
-        Vector(Inhale(FalseLit()())()),
+        Vector(Inhale(FalseLit()(info=analysisInfo))(info=analysisInfo)),
         Vector.empty
       )()
   }
@@ -454,6 +463,9 @@ case class Method(name: String, formalArgs: Seq[LocalVarDecl], formalReturns: Se
 
 /** A function declaration */
 case class Function(name: String, formalArgs: Seq[LocalVarDecl], typ: Type, pres: Seq[Exp], posts: Seq[Exp], body: Option[Exp])(val pos: Position = NoPosition, val info: Info = NoInfo, val errT: ErrorTrafo = NoTrafos) extends Member with FuncLike with Contracted {
+  // Cached, because the hash covers the whole body
+  override lazy val hashCode: Int = scala.runtime.ScalaRunTime._hashCode(this)
+
   override lazy val check : Seq[ConsistencyError] =
     posts.flatMap(p=>{ if(!Consistency.noOld(p))
       Seq(ConsistencyError("Function post-conditions must not have old expressions.", p.pos)) else Seq()}) ++

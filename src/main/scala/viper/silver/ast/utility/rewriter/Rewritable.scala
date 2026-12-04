@@ -7,7 +7,8 @@
 package viper.silver.ast.utility.rewriter
 
 import viper.silver.parser.PNode
-import viper.silver.ast.{AtomicType, BackendFuncApp, DomainFuncApp, ErrorTrafo, FuncApp, Info, Node, Position}
+import viper.silver.ast._
+import viper.silver.plugin.standard.adt.{AdtConstructor, AdtConstructorApp, AdtDestructorApp, AdtDiscriminatorApp}
 
 import scala.reflect.runtime.{universe => reflection}
 
@@ -16,6 +17,18 @@ trait HasExtraValList {
 }
 trait HasExtraVars {
   def copyExtraVars(from: Any): Unit
+}
+
+object Rewritable {
+  private val mirror = reflection.runtimeMirror(reflection.getClass.getClassLoader)
+
+  /** The primary constructor of each class, cached because reflection is slow */
+  private val primaryConstructors = new ClassValue[reflection.MethodMirror] {
+    override def computeValue(cls: Class[_]): reflection.MethodMirror = {
+      val classSymbol = mirror.classSymbol(cls)
+      mirror.reflectClass(classSymbol).reflectConstructor(classSymbol.primaryConstructor.asMethod)
+    }
+  }
 }
 
 /**
@@ -35,17 +48,12 @@ trait Rewritable extends Product {
         this
       else {
         // Infer constructor from type
-        val mirror = reflection.runtimeMirror(reflection.getClass.getClassLoader)
-        val instanceMirror = mirror.reflect(this)
-        val classSymbol = instanceMirror.symbol
-        val classMirror = mirror.reflectClass(classSymbol)
-        val constructorSymbol = instanceMirror.symbol.primaryConstructor.asMethod
-        val constructorMirror = classMirror.reflectConstructor(constructorSymbol)
+        val constructorMirror = Rewritable.primaryConstructors.get(getClass)
 
         // Add additional arguments to constructor call, besides children
         val firstArgList = children
         var secondArgList = Seq.empty[Any]
-        import viper.silver.ast.{DomainType, DomainAxiom, FuncApp, DomainFunc, DomainFuncApp}
+        import viper.silver.ast.{DomainAxiom, DomainFunc, DomainFuncApp, DomainType, FuncApp}
         this match {
           // TODO: remove the following cases by implementing `HasExtraValList` on the respective classes
           case dt: DomainType => secondArgList = Seq(dt.typeParameters)
@@ -102,16 +110,17 @@ trait Rewritable extends Product {
       this
     else {
       // Infer constructor from type
-      val mirror = reflection.runtimeMirror(reflection.getClass.getClassLoader)
-      val instanceMirror = mirror.reflect(this)
-      val classSymbol = instanceMirror.symbol
-      val classMirror = mirror.reflectClass(classSymbol)
-      val constructorSymbol = instanceMirror.symbol.primaryConstructor.asMethod
-      val constructorMirror = classMirror.reflectConstructor(constructorSymbol)
+      val constructorMirror = Rewritable.primaryConstructors.get(getClass)
 
       val arguments = this match {
         case fa: FuncApp => this.children ++ Seq(pos, info, fa.typ, trafo)
         case df: DomainFuncApp => this.children ++ Seq(pos, info, df.typ, df.domainName, trafo)
+        case bfa: BackendFuncApp => this.children ++ Seq(pos, info, bfa.typ, bfa.interpretation, trafo)
+        case dm: DomainMember => this.children ++ Seq(pos, info, dm.domainName, trafo)
+        case d: AdtDiscriminatorApp => this.children ++ Seq(pos, info, d.adtName, trafo)
+        case d: AdtConstructor => this.children ++ Seq(pos, info, d.typ, d.adtName, trafo)
+        case d: AdtConstructorApp => this.children ++ Seq(pos, info, d.typ, d.adtName, trafo)
+        case d: AdtDestructorApp => this.children ++ Seq(pos, info, d.typ, d.adtName, trafo)
         case _ => this.children ++ Seq(pos, info, trafo)
       }
 
