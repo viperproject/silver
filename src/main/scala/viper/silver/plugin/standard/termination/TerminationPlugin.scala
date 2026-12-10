@@ -106,7 +106,8 @@ class TerminationPlugin(@unused reporter: viper.silver.reporter.Reporter,
     }).recurseFunc({ // decreases clauses can only appear in functions/methods pres, posts and methods bodies
       case PFunction(_, _, _, _, _, _, pres, posts, _) => Seq(pres, posts)
       case PMethod(_, _, _, _, _, pres, posts, body) => Seq(pres, posts, body)
-      case _: PMember => Nil
+      // members added by plugins may contain functions or methods
+      case m: PMember if !m.isInstanceOf[PExtender] => Nil
     }).execute(input)
     newProgram
   }
