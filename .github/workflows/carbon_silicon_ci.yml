@@ -46,19 +46,22 @@ jobs:
         git pull upstream ${{ env.branch }}
         git push origin ${{ env.branch }}
 
+    # PR-controlled values (`ref` is the PR's branch name, `repo` the PR's head repo) must only be
+    # read as shell variables from `env`, never expanded via `${{ }}` inside `run:` scripts, since
+    # that would allow command injection in a job that has access to `secrets.PAT`.
     - name: Checkout current silver
       run: |
-        git checkout -b ci-test-${{ env.sha }}
+        git checkout -b "ci-test-$sha"
         cd silver
-        git remote add upstream https://github.com/${{ env.repo }}
-        git fetch upstream ${{ env.ref }}
-        git checkout ${{ env.sha }}
+        git remote add upstream "https://github.com/$repo"
+        git fetch upstream "$ref"
+        git checkout "$sha"
         cd ..
 
     - name: Push temporary branch
       run: |
-        git commit -am "Set silver submodule to ${{ env.sha }} [skip ci]" || echo "Correct Silver already checked out"
-        git push origin ci-test-${{ env.sha }}
+        git commit -am "Set silver submodule to $sha [skip ci]" || echo "Correct Silver already checked out"
+        git push origin "ci-test-$sha"
 
     - name: Run CI
       uses: convictional/trigger-workflow-and-wait@v1.6.5
@@ -72,4 +75,4 @@ jobs:
     - name: Delete temporary branch
       if: always()
       run: |
-        git push origin --delete ci-test-${{ env.sha }}
+        git push origin --delete "ci-test-$sha"
